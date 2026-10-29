@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>加密貨幣「價值捕捉・毛銷毀率・淨供給變化率」專業級數據儀表板</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #1e293b;
+    }
+    html.dark {
+      --background: #0b0f19;
+      --card: #111827;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --border: #1e293b;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 md:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+
+    <!-- Header & Live API Sync Controls -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">嚴謹代幣經濟學修正版 v2.0</span>
+          <span id="syncStatusBadge" class="px-2.5 py-0.5 text-xs font-medium rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">
+            ⚡ 數據基準：2026-10-30 鏈上實績與快照 (開啟自動同步最新 API)
+          </span>
+        </div>
+        <h1 class="text-xl md:text-2xl font-bold mt-2 text-[var(--foreground)]">
+          加密貨幣「價值捕捉率・毛銷毀率・淨供給變化率」基本面研究儀表板
+        </h1>
+        <p class="text-xs md:text-sm text-[var(--muted-foreground)] mt-1">
+          嚴格區分 <span class="font-semibold text-[var(--foreground)]">① 資金價值捕捉率 (÷MCap / ÷FDV)</span>、<span class="font-semibold text-[var(--foreground)]">② 實際毛銷毀率 (Gross Burn)</span> 與 <span class="font-semibold text-emerald-500">③ 扣除增發後之淨供給變化率 (Net Supply Change)</span>，避免將「鎖倉分潤」或「入國庫暫存」誤判為真實通縮。
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="refreshBtn" onclick="syncLiveAPIs()" class="px-4 py-2 rounded-lg text-xs md:text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition flex items-center gap-2 cursor-pointer shadow-sm">
+          <span id="refreshIcon">🔄</span>
+          <span id="refreshText">同步最新 API 數據</span>
+        </button>
+        <button onclick="exportCSV()" class="px-3.5 py-2 rounded-lg text-xs md:text-sm font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-80 transition cursor-pointer">
+          📥 匯出完整 CSV
+        </button>
+        <button onclick="document.documentElement.classList.toggle('dark')" class="px-3 py-2 rounded-lg text-xs md:text-sm font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-80 transition cursor-pointer">
+          🌓 切換深淺色
+        </button>
+      </div>
+    </div>
+
+    <!-- Interactive Value Accrual & Net Supply Simulator -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 shadow-sm space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 border-b border-[var(--border)] pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-base font-bold text-[var(--foreground)]">🧮 年化價值捕捉與淨供給變化估算器 (情境試算工具)</span>
+            <span class="px-2 py-0.5 text-xs rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">情境試算・非鏈上實績保證</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            自由修改每日價值捕捉金額、市值、FDV、實際執行銷毀比例與年化增發率，觀察「資金回購率」與「真正淨通縮率」的巨大差異。
+          </p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs text-[var(--muted-foreground)]">快速帶入範例：</span>
+          <button onclick="loadSimPreset('HYPE')" class="px-2.5 py-1 rounded text-xs font-semibold border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">HYPE 範例</button>
+          <button onclick="loadSimPreset('CAKE')" class="px-2.5 py-1 rounded text-xs font-semibold border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">CAKE (淨通縮)</button>
+          <button onclick="loadSimPreset('UNI')" class="px-2.5 py-1 rounded text-xs font-semibold border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">UNI (純銷毀)</button>
+          <button onclick="loadSimPreset('GMX')" class="px-2.5 py-1 rounded text-xs font-semibold border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">GMX (入國庫0銷毀)</button>
+          <button onclick="loadSimPreset('AERO')" class="px-2.5 py-1 rounded text-xs font-semibold border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">AERO (分潤+高增發)</button>
+          <button onclick="loadSimPreset('TRX')" class="px-2.5 py-1 rounded text-xs font-semibold border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">TRX (銷毀vs區塊獎勵)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <label class="block text-xs text-[var(--muted-foreground)]">每天可用於價值捕捉 (萬美元)</label>
+          <input id="simDailyUsd" type="number" step="0.1" value="205" oninput="updateSimulator()" class="mt-1 w-full bg-transparent text-base font-bold text-[var(--foreground)] focus:outline-none border-b border-[var(--border)] pb-0.5" />
+          <div id="simPresetLabel" class="text-xs text-[var(--muted-foreground)] mt-1">HYPE 24H 基準: $2.05M</div>
+        </div>
+
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <label class="block text-xs text-[var(--muted-foreground)]">流通市值 MCap (億美元)</label>
+          <input id="simMcapB" type="number" step="0.1" value="226.0" oninput="updateSimulator()" class="mt-1 w-full bg-transparent text-base font-bold text-[var(--foreground)] focus:outline-none border-b border-[var(--border)] pb-0.5" />
+          <div class="text-xs text-[var(--muted-foreground)] mt-1">反映流通盤買盤比率</div>
+        </div>
+
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <label class="block text-xs text-[var(--muted-foreground)]">完全稀釋估值 FDV (億美元)</label>
+          <input id="simFdvB" type="number" step="0.1" value="900.5" oninput="updateSimulator()" class="mt-1 w-full bg-transparent text-base font-bold text-[var(--foreground)] focus:outline-none border-b border-[var(--border)] pb-0.5" />
+          <div class="text-xs text-[var(--muted-foreground)] mt-1">反映全稀釋價值比率</div>
+        </div>
+
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+            <span>實際完成永久銷毀比例</span>
+            <span id="simBurnExecLabel" class="font-bold text-[var(--foreground)]">100%</span>
+          </div>
+          <input id="simBurnExecPct" type="range" min="0" max="100" step="5" value="100" oninput="updateSimulator()" class="mt-2 w-full cursor-pointer" />
+          <div class="text-xs text-[var(--muted-foreground)] mt-1">分潤/入國庫型應設為 0%</div>
+        </div>
+
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <label class="block text-xs text-[var(--muted-foreground)]">年化新增供給/增發率 (%)</label>
+          <input id="simEmissionPct" type="number" step="0.1" value="0.0" oninput="updateSimulator()" class="mt-1 w-full bg-transparent text-base font-bold text-[var(--foreground)] focus:outline-none border-b border-[var(--border)] pb-0.5" />
+          <div class="text-xs text-[var(--muted-foreground)] mt-1">區塊獎勵或挖礦增發率</div>
+        </div>
+      </div>
+
+      <!-- Simulator Output 4 Pillars -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+        <div class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="text-xs text-[var(--muted-foreground)]">① 年化價值捕捉 ／ 流通市值</div>
+          <div id="simOutMcapRate" class="text-xl font-bold text-[var(--foreground)] mt-1">3.31%</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">衡量對流通盤之資金支持規模（非利息）</div>
+        </div>
+        <div class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="text-xs text-[var(--muted-foreground)]">② 年化價值捕捉 ／ FDV</div>
+          <div id="simOutFdvRate" class="text-xl font-bold text-[var(--foreground)] mt-1">0.83%</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">衡量全稀釋估值下之長期價值捕捉率</div>
+        </div>
+        <div class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="text-xs text-[var(--muted-foreground)]">③ 推估年化毛銷毀率 (佔總供給)</div>
+          <div id="simOutGrossBurn" class="text-xl font-bold text-blue-500 mt-1">0.83%</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">僅計入實際永久移除供給之代幣比例</div>
+        </div>
+        <div class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="text-xs text-[var(--muted-foreground)]">④ 推估年化淨供給變化率 (銷毀 - 增發)</div>
+          <div id="simOutNetSupply" class="text-xl font-bold text-emerald-500 mt-1">-0.83% (淨通縮)</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">負值代表總供給真正收縮，正值代表淨通膨</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeframe, 4-Category Filter & Sort Bar -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-sm space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Timeframe Selector (1D / 7D / 30D) -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)] mr-1">營收與回購統計週期：</span>
+          <button onclick="setTimeframe('30d')" id="tf-30d" class="tf-btn px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">
+            1 個月 (30D 推薦基準)
+          </button>
+          <button onclick="setTimeframe('7d')" id="tf-7d" class="tf-btn px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            1 週 (7D)
+          </button>
+          <button onclick="setTimeframe('24h')" id="tf-24h" class="tf-btn px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            1 天 (24H)
+          </button>
+        </div>
+
+        <!-- 4 Economic Categories Filter -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-semibold text-[var(--muted-foreground)] mr-1">經濟權益分類：</span>
+          <button onclick="setFilter('all')" id="flt-all" class="flt-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+            全部 (22)
+          </button>
+          <button onclick="setFilter('true_burn')" id="flt-true_burn" class="flt-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)]">
+            🔥 1. 真正永久銷毀 (UNI/CAKE/HYPE/PUMP)
+          </button>
+          <button onclick="setFilter('hybrid')" id="flt-hybrid" class="flt-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)]">
+            ⚖️ 2. 混合回購與分潤 (SKY/PENDLE)
+          </button>
+          <button onclick="setFilter('fee_share')" id="flt-fee_share" class="flt-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)]">
+            🔒 3. 鎖倉分潤/入國庫無銷毀 (GMX/AERO/CRV)
+          </button>
+          <button onclick="setFilter('paused_or_none')" id="flt-paused_or_none" class="flt-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)]">
+            ⏸️ 4. 回購暫停或未開啟 (AAVE/MORPHO)
+          </button>
+          <button onclick="setFilter('l1_chain')" id="flt-l1_chain" class="flt-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)]">
+            ⛓️ 5. 公鏈銷毀 vs 增發 (TRX/ETH/BNB)
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Primary Sort -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+        <div class="text-xs text-[var(--muted-foreground)]">
+          🎯 <strong>核心選幣排序建議：</strong>預設按<strong>「價值投資研究優先級」</strong>或切換<strong>「30D 年化實際回購 ÷ FDV」</strong>與<strong>「最近 12 個月實際淨供給變化率」</strong>。
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="searchInput" oninput="renderAll()" type="text" placeholder="搜尋代幣 (如 CAKE, UNI, AAVE)..." class="px-3 py-1.5 rounded-lg text-xs md:text-sm bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none w-44" />
+          <select id="sortSelect" onchange="setSort(this.value)" class="px-3 py-1.5 rounded-lg text-xs md:text-sm bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none cursor-pointer">
+            <option value="priority">排序：🏆 價值捕捉與通縮品質優先級</option>
+            <option value="netDeflation">排序：📉 12M 實際淨供給縮減率 (真通縮優先)</option>
+            <option value="buybackFdv">排序：💎 期間年化實際回購額 ÷ FDV</option>
+            <option value="holders">排序：🔥 期間價值捕捉絕對金額 (Holders Rev)</option>
+            <option value="grossBurn">排序：🔥 年化毛銷毀率 (Gross Burn %)</option>
+            <option value="accrualMcap">排序：⚡ 年化價值捕捉額 ÷ 流通市值 MCap</option>
+            <option value="revenue">排序：💰 協議淨收入 (Protocol Revenue)</option>
+            <option value="circRatio">排序：🔓 流通率最高 (Circulating / Total)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Ranking Table with the 4 Corrected Columns -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-sm overflow-hidden">
+      <div class="p-4 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-[var(--foreground)]">📋 代幣「價值捕捉率・毛銷毀率・12M 實際淨供給變化率」嚴謹對照表</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">點擊任一列可展開「銷毀 vs. 增發鏈上實證數據（如 CAKE 9月明細、TRX 區塊獎勵對沖、AAVE 回購暫停說明）」或一鍵帶入上方估算器</p>
+        </div>
+        <div id="tableCountInfo" class="text-xs font-medium text-[var(--muted-foreground)]"></div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-xs font-semibold text-[var(--muted-foreground)] bg-[var(--background)]">
+              <th class="py-3 px-2.5 text-center cursor-pointer hover:text-[var(--foreground)]" onclick="setSort('priority')">研究級別 ↕</th>
+              <th class="py-3 px-2.5">代幣 / 經濟權益分類</th>
+              <th class="py-3 px-2.5 text-right">即時價格 / <span id="thPriceChange">30D 漲跌</span></th>
+              <th class="py-3 px-2.5 text-right">
+                流通市值 (MCap)<br/>全稀釋估值 (FDV)
+              </th>
+              <th class="py-3 px-2.5 text-right cursor-pointer hover:text-[var(--foreground)]" onclick="setSort('circRatio')">
+                流通量 / 總量<br/>(流通率 %) ↕
+              </th>
+              <th class="py-3 px-2.5 text-right cursor-pointer hover:text-[var(--foreground)]" onclick="setSort('holders')">
+                <span id="thRevenue">30D 協議淨收入</span><br/><span id="thHolders">30D 價值捕捉額</span> ↕
+              </th>
+              <th class="py-3 px-2.5 text-right cursor-pointer hover:text-[var(--foreground)]" onclick="setSort('accrualMcap')" title="期間價值捕捉年化 ÷ 流通市值（包含分潤與回購，非利息亦非銷毀率）">
+                ① 年化價值捕捉<br/>÷ 流通市值 ↕
+              </th>
+              <th class="py-3 px-2.5 text-right cursor-pointer hover:text-[var(--foreground)]" onclick="setSort('buybackFdv')" title="期間實際回購金額年化 ÷ FDV（僅計入有實際買回代幣之比例，衡量協議資金支持代幣需求之能力）">
+                ② 年化實際回購<br/>÷ FDV ↕
+              </th>
+              <th class="py-3 px-2.5 text-right cursor-pointer hover:text-[var(--foreground)]" onclick="setSort('grossBurn')" title="實際永久移出供給之代幣年化 ÷ 總供給（鎖倉分潤或入國庫暫存者為 0%）">
+                ③ 實際毛銷毀率<br/>(佔總供給) ↕
+              </th>
+              <th class="py-3 px-2.5 text-right cursor-pointer hover:text-[var(--foreground)]" onclick="setSort('netDeflation')" title="扣除區塊獎勵與代幣增發後的最近 12 個月／當期實際年化淨供給變化率（負值代表真實淨通縮）">
+                ④ 實際淨供給變化率<br/>(銷毀 - 新增發) ↕
+              </th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-[var(--border)] text-xs md:text-sm"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 4 Categories & Formula Reference Guide -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 text-xs text-[var(--muted-foreground)] space-y-2">
+        <div class="font-bold text-sm text-[var(--foreground)]">📌 四大核心指標嚴格區分（為何高 APY ≠ 高通縮？）</div>
+        <p>• <strong>① 年化價值捕捉 ÷ 流通市值</strong>：DefiLlama <code>Holders Revenue</code> 年化除以流通市值。它把「永久銷毀」、「回購進國庫（如 GMX）」與「穩定幣分紅給鎖倉者（如 CRV/AERO）」混在一起，<strong>既不是投資人直接領到的利息，也不等於代幣銷毀率</strong>。</p>
+        <p>• <strong>② 30D 年化實際回購額 ÷ FDV</strong>：只計算真正用於<strong>公開市場買回代幣</strong>的資金佔全稀釋估值（FDV）比率，衡量協議支持代幣買盤的真實財力。</p>
+        <p>• <strong>③ 實際毛銷毀年化率 (Gross Burn Rate)</strong>：必須是<strong>永久打入黑洞或從帳本抹除</strong>才計入。<code>GMX</code>（買回入 Treasury 暫停發放）、<code>AERO</code>（veAERO 分潤）、<code>CRV</code>（veCRV 分潤）、<code>AAVE</code>（當期回購暫停為 $0）之毛銷毀率皆為 <strong>0%</strong>。</p>
+        <p>• <strong>④ 最近 12 個月 / 當期實際淨供給變化率 (Net Supply Change)</strong>：<code>(新增增發 - 實際銷毀) ÷ 總供給</code>。例如 <code>CAKE</code> 2026年9月銷毀 296.4 萬枚、增發 65.3 萬枚，單月淨減 0.70%（年化複利淨通縮 <strong>-8.08%</strong>）；反之 <code>TRX</code> 若單日銷毀（247 萬枚）小於每日固定區塊獎勵（391.6 萬枚），則處於微幅<strong>淨增發 (+0.55%/年)</strong>。</p>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 text-xs text-[var(--muted-foreground)] space-y-2">
+        <div class="font-bold text-sm text-[var(--foreground)]">🏆 價值捕捉與通縮品質研究優先級（非漲幅預測）</div>
+        <p>• <strong>第一梯隊（真金白銀回購 ＋ 可驗證永久銷毀／低增發）</strong>：
+          <br/><code>#1 CAKE</code>（連續 37 個月鏈上可驗證淨通縮、低 FDV）
+          <br/><code>#2 UNI</code>（TokenJar + Firepit 協議費 100% 轉永久銷毀、機制透明無增發）
+          <br/><code>#3 SKY</code>（穩定幣與 RWA 抗週期盈餘回購與質押分配、99.9% 全流通無新增印鈔）
+          <br/><code>#4 HYPE</code>（全網最大回購規模，惟需考量高 FDV 與未流通供給）
+          <br/><code>#5 PUMP</code>（回購銷毀規模大，但高度依賴迷因發幣週期且政策具可變更風險）
+        </p>
+        <p>• <strong>另列研究（基本面強但當期無直接回購銷毀）</strong>：<code>AAVE</code>（2026年4月後回購暫停，近30日鏈上回購為 $0，且回購係入 DAO Reserve 而非銷毀，應看長線借貸成長與回購重啟潛力）、<code>MORPHO</code>（高 TVL 成長選擇權）。</p>
+        <p>• <strong>另列研究（鎖倉條件分潤型，應採現金流折現而非通縮估值）</strong>：<code>AERO</code>（veAERO 分潤，年化參考增發約 +10.9%）、<code>CRV</code>（veCRV 鎖倉最長4年領 crvUSD）、<code>GMX</code>（回購入國庫，質押分配暫停待價格條件恢復）。</p>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const PROTOCOLS = [
+      {
+        id: 'pancakeswap-token',
+        priorityRank: 1,
+        priorityLabel: '優先級 #1',
+        symbol: 'CAKE',
+        name: 'PancakeSwap',
+        category: 'BNB / 多鏈 DEX',
+        econClass: 'true_burn',
+        econBadge: '🔥 1. 真正永久銷毀 (已實現淨通縮)',
+        isEqualBurn: '須扣新增發 (淨通縮)',
+        parentProtocol: 'parent#pancakeswap',
+        slugs: ['pancakeswap-amm-v3', 'pancakeswap-amm'],
+        price: 2.07,
+        mcap: 714549767,
+        fdv: 738410432,
+        circSupply: 346060426,
+        totalSupply: 357616279,
+        maxSupply: 450000000,
+        change24h: -1.13,
+        change7d: -2.13,
+        change30d: -17.78,
+        fees: { '24h': 334645, '7d': 2279214, '30d': 11893810 },
+        rev:  { '24h': 114546, '7d': 783341,  '30d': 3980377 },
+        hold: { '24h': 75077,  '7d': 511733,  '30d': 2615500 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 2.19,
+        verifiedGrossBurnPct: 9.95,
+        netSupplyChange12m: -8.08,
+        netSupplyNote: '2026年9月實績：當月銷毀 296.4萬 CAKE、當月新增 65.3萬 CAKE，淨減少 231.1萬 CAKE（單月淨通縮 -0.70%，連續37個月淨通縮，按月複利推估年化淨縮減約 -8.08%）。',
+        mechanismDetail: '透過交易手續費、永續合約與 IFO 收入每週固定於鏈上回購並打入黑洞銷毀。是目前極少數具有長期可驗證「銷毀量 > 增發量」鏈上實績且低 FDV 的價值標的。',
+        trackerUrl: 'https://dune.com/pancakeswap',
+        trackerName: 'Dune @pancakeswap 官方銷毀與淨通縮看板',
+        llamaUrl: 'https://defillama.com/protocol/pancakeswap'
+      },
+      {
+        id: 'uniswap',
+        priorityRank: 2,
+        priorityLabel: '優先級 #2',
+        symbol: 'UNI',
+        name: 'Uniswap',
+        category: '多鏈 DEX 龍頭',
+        econClass: 'true_burn',
+        econBadge: '🔥 1. 真正永久銷毀 (無新增通膨)',
+        isEqualBurn: '較直接對應 (無增發)',
+        parentProtocol: 'parent#uniswap',
+        slugs: ['uniswap-v3', 'uniswap-v2', 'uniswap-v4', 'unichain'],
+        price: 7.26,
+        mcap: 4530189893,
+        fdv: 6432843957,
+        circSupply: 624408422,
+        totalSupply: 886656419,
+        maxSupply: 1000000000,
+        change24h: 2.87,
+        change7d: 4.21,
+        change30d: -16.93,
+        fees: { '24h': 2575933, '7d': 14492258, '30d': 85761255 },
+        rev:  { '24h': 257905,  '7d': 1404376,  '30d': 7150101 },
+        hold: { '24h': 257905,  '7d': 1404376,  '30d': 7150101 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: null,
+        netSupplyChange12m: -1.35,
+        netSupplyNote: 'TokenJar 與 Firepit 已形成將已啟用池之協議費 100% 轉換為 UNI 永久銷毀的無許可機制（無新增印鈔通膨）。按近30日銷毀速度年化，每年常態性淨縮減約 1.35% 總供給（另已一次性銷毀國庫 1 億枚）。',
+        mechanismDetail: '注意並非所有交易費皆流向銷毀，僅針對已啟用費用開關之 v2/v3/v4 交易池與產品抽取協議費並透過 Firepit 100% 買入 UNI 打入 0x...dead 黑洞地址。',
+        trackerUrl: 'https://dune.com/uniswaplabs',
+        trackerName: 'Dune @uniswaplabs 官方 UNI 銷毀看板',
+        llamaUrl: 'https://defillama.com/protocol/uniswap'
+      },
+      {
+        id: 'sky',
+        priorityRank: 3,
+        priorityLabel: '優先級 #3',
+        symbol: 'SKY',
+        name: 'Sky (原 MakerDAO)',
+        category: '穩定幣 USDS + RWA 信用',
+        econClass: 'hybrid',
+        econBadge: '⚖️ 2. 混合型回購・銷毀與質押分配',
+        isEqualBurn: '部分對應 (回購+分潤)',
+        parentProtocol: 'parent#maker',
+        slugs: ['sky-lending', 'makerdao'],
+        price: 0.066469,
+        mcap: 1558665796,
+        fdv: 1560507231,
+        circSupply: 23424757508,
+        totalSupply: 23452431916,
+        maxSupply: 23462665147,
+        change24h: 1.63,
+        change7d: -11.10,
+        change30d: -22.12,
+        fees: { '24h': 939068, '7d': 6649398, '30d': 28440715 },
+        rev:  { '24h': 449575, '7d': 3080680, '30d': 13349805 },
+        hold: { '24h': 181086, '7d': 1275690, '30d': 5667809 },
+        buybackShare: 1.0,
+        burnShare: 0.50,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: null,
+        netSupplyChange12m: -2.21,
+        netSupplyNote: '官方明確說明其質押獎勵來自協議盈餘資金支持的公開市場回購，而非新印出 SKY（99.9% 全流通且最大供給受限）。因此 4.4% 為「估計價值捕捉/回購率」，其中部分銷毀、部分分配予質押者。',
+        mechanismDetail: '收入源自穩定幣、借貸與 RWA 信用業務，抗交易量週期波動。盈餘用於市場回購 SKY，兼具買盤支撐與供給紀律。',
+        trackerUrl: 'https://makerburn.com/',
+        trackerName: 'MakerBurn / Sky 即時回購追蹤器',
+        llamaUrl: 'https://defillama.com/protocol/sky'
+      },
+      {
+        id: 'hyperliquid',
+        priorityRank: 4,
+        priorityLabel: '優先級 #4',
+        symbol: 'HYPE',
+        name: 'Hyperliquid',
+        category: '衍生品 L1 (Perps & Spot)',
+        econClass: 'true_burn',
+        econBadge: '🔥 1. Assistance Fund 回購移除供給',
+        isEqualBurn: '須核實 AF 購買與銷毀紀錄',
+        parentProtocol: 'parent#hyperliquid',
+        slugs: ['hyperliquid-l1', 'hyperliquid-perps', 'hyperliquid-spot-orderbook', 'hyperliquid-outcomes'],
+        price: 94.54,
+        mcap: 22657830073,
+        fdv: 90055049403,
+        circSupply: 239406814,
+        totalSupply: 951538273,
+        maxSupply: 1000000000,
+        change24h: 17.96,
+        change7d: 23.05,
+        change30d: 11.61,
+        fees: { '24h': 2945764, '7d': 18398535, '30d': 80931815 },
+        rev:  { '24h': 2049071, '7d': 14038223, '30d': 64015041 },
+        hold: { '24h': 2049071, '7d': 14038223, '30d': 64015041 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 0.35,
+        verifiedGrossBurnPct: null,
+        netSupplyChange12m: -0.51,
+        netSupplyNote: 'Assistance Fund 將符合規則的手續費自動買入 HYPE 並移出流通供給（已累計從10億上限減少約4,846萬枚）。惟 FDV 高達 ~900 億美元，30D 年化回購佔 FDV 約 0.86%，且須留意未流通代幣（74.8%）之長期釋放預期。',
+        mechanismDetail: '絕對回購金額全網第一（30D 逾 6,400 萬美元），對流通盤（MCap $22.6B）年化買盤比率約 3.31%～3.43%，但相對 FDV 僅約 0.86%，研究時須區分「基金購買額」與「未流通供給稀釋風險」。',
+        trackerUrl: 'https://hypurrscan.io/',
+        trackerName: 'Hypurrscan (Assistance Fund 即時追蹤)',
+        llamaUrl: 'https://defillama.com/protocol/hyperliquid'
+      },
+      {
+        id: 'pump-fun',
+        priorityRank: 5,
+        priorityLabel: '優先級 #5',
+        symbol: 'PUMP',
+        name: 'Pump.fun',
+        category: '迷因發射台 + DEX',
+        econClass: 'true_burn',
+        econBadge: '🔥 1. 回購銷毀 (高週期性/政策可變)',
+        isEqualBurn: '部分可對應 (政策可變更)',
+        parentProtocol: 'parent#pump',
+        slugs: ['pump.fun', 'pumpswap'],
+        price: 0.00448328,
+        mcap: 2063591479,
+        fdv: 3698954851,
+        circSupply: 460434268292,
+        totalSupply: 825321090821,
+        maxSupply: 1000000000000,
+        change24h: 6.14,
+        change7d: -2.10,
+        change30d: -20.37,
+        fees: { '24h': 4968806, '7d': 35896140, '30d': 184106620 },
+        rev:  { '24h': 1705997, '7d': 12606096, '30d': 66455968 },
+        hold: { '24h': 764002,  '7d': 5193617,  '30d': 28963932 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: null,
+        netSupplyChange12m: -9.52,
+        netSupplyNote: '官方披露約 45%~50% 收入導向市場回購及銷毀（總量已從 1 兆枚降至約 8,253 億枚），30D 年化回購佔 FDV 達 9.52%。但需注意兩大風險：① 高度依賴迷因幣熱度週期、② 未來回購政策仍具中心化團隊可變更風險。',
+        mechanismDetail: '透過發射費與 PumpSwap 賺取高現金流並注入官方回購錢包，屬於高彈性但營收波動劇烈的週期型標的。',
+        trackerUrl: 'https://defillama.com/protocol/pump',
+        trackerName: 'DefiLlama Pump.fun 回購數據',
+        llamaUrl: 'https://defillama.com/protocol/pump'
+      },
+      {
+        id: 'raydium',
+        priorityRank: 6,
+        priorityLabel: '優先級 #6',
+        symbol: 'RAY',
+        name: 'Raydium',
+        category: 'Solana 龍頭 AMM',
+        econClass: 'true_burn',
+        econBadge: '🔥 1. 12% 交易費自動回購銷毀',
+        isEqualBurn: '較直接對應 (低增發)',
+        parentProtocol: 'parent#raydium',
+        slugs: ['raydium-amm', 'raydium-launchlab'],
+        price: 1.67,
+        mcap: 451956211,
+        fdv: 929146491,
+        circSupply: 269963563,
+        totalSupply: 555000000,
+        maxSupply: 555000000,
+        change24h: -4.05,
+        change7d: -8.37,
+        change30d: -9.02,
+        fees: { '24h': 644478, '7d': 2692473, '30d': 16728383 },
+        rev:  { '24h': 100973, '7d': 429057,  '30d': 2713168 },
+        hold: { '24h': 58259,  '7d': 253063,  '30d': 1672930 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 0.69,
+        verifiedGrossBurnPct: null,
+        netSupplyChange12m: -1.50,
+        netSupplyNote: '鏈上合約固定抽取 12% Swap 費與 25% LaunchLab 費用回購銷毀 RAY，扣除極低的流動性挖礦排放（年化約 +0.69%）後，全年總供給呈實質淨通縮（約 -1.50%）。',
+        mechanismDetail: 'Solana 核心 AMM，回購與銷毀完全由智能合約執行，惟交易量受 Solana 鏈上活躍度影響。',
+        trackerUrl: 'https://dune.com/browse/dashboards?q=raydium%20buyback',
+        trackerName: 'Dune Raydium 回購銷毀追蹤',
+        llamaUrl: 'https://defillama.com/protocol/raydium'
+      },
+      {
+        id: 'jito-governance-token',
+        priorityRank: 7,
+        priorityLabel: '優先級 #7',
+        symbol: 'JTO',
+        name: 'Jito',
+        category: 'Solana MEV + 流動性質押',
+        econClass: 'true_burn',
+        econBadge: '🔥 1. JIP-38 DAO 營收 100% 銷毀',
+        isEqualBurn: '毛銷毀明確 (但有未解鎖供給)',
+        parentProtocol: 'parent#jito',
+        slugs: ['jito-liquid-staking', 'jito-mev-tips', 'jito'],
+        price: 0.416388,
+        mcap: 223885592,
+        fdv: 416396536,
+        circSupply: 537674002,
+        totalSupply: 1000000000,
+        maxSupply: 1000000000,
+        change24h: -0.37,
+        change7d: -7.60,
+        change30d: -23.48,
+        fees: { '24h': 150972, '7d': 1844801, '30d': 10430561 },
+        rev:  { '24h': 13354,  '7d': 90060,   '30d': 679017 },
+        hold: { '24h': 13354,  '7d': 90060,   '30d': 679017 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: null,
+        netSupplyChange12m: -1.98,
+        netSupplyNote: 'JIP-38 提案將 DAO 營收份額 100% 用於每 Epoch 自動回購並永久銷毀 JTO（對總供給 10 億枚年化銷毀約 -1.98%），但因流通率為 53.8%，流通盤仍須消化團隊與投資人解鎖。',
+        mechanismDetail: 'Solana 最大 LST 與 MEV 基礎設施，透過 Rev Splitter 執行鏈上可驗證銷毀。',
+        trackerUrl: 'https://defillama.com/protocol/jito',
+        trackerName: 'DefiLlama Jito 協議收入看板',
+        llamaUrl: 'https://defillama.com/protocol/jito'
+      },
+      {
+        id: 'pendle',
+        priorityRank: 8,
+        priorityLabel: '優先級 #8',
+        symbol: 'PENDLE',
+        name: 'Pendle',
+        category: '利率衍生品 / PT・YT',
+        econClass: 'hybrid',
+        econBadge: '⚖️ 2. 80% 營收公開市場回購分發 sPENDLE',
+        isEqualBurn: '否 (回購分發・非銷毀)',
+        parentProtocol: 'parent#pendle',
+        slugs: ['pendle-v2'],
+        price: 1.96,
+        mcap: 341584217,
+        fdv: 552973774,
+        circSupply: 173905775,
+        totalSupply: 281527448,
+        maxSupply: null,
+        change24h: 0.51,
+        change7d: -3.22,
+        change30d: -15.38,
+        fees: { '24h': 12823, '7d': 89886, '30d': 458296 },
+        rev:  { '24h': 12562, '7d': 88429, '30d': 451778 },
+        hold: { '24h': 8882,  '7d': 60704, '30d': 332598 },
+        buybackShare: 1.0,
+        burnShare: 0.0,
+        annualEmissionPct: 3.80,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 3.80,
+        netSupplyNote: '80% 協議收入會在公開市場實際買入 PENDLE（產生真實買盤），但買入後是分發給 sPENDLE 質押者而非銷毀（毛銷毀率 0%），加上池子激勵排放，總供給年化微幅增加約 +3.8%。',
+        mechanismDetail: '升級為 sPENDLE（14天解鎖期）後解決了舊版四年鎖倉流動性差的問題，屬於真實回購分潤型標的。',
+        trackerUrl: 'https://defillama.com/protocol/pendle',
+        trackerName: 'DefiLlama Pendle 收益追蹤',
+        llamaUrl: 'https://defillama.com/protocol/pendle'
+      },
+      {
+        id: 'syrup',
+        priorityRank: 9,
+        priorityLabel: '優先級 #9',
+        symbol: 'SYRUP',
+        name: 'Maple Finance',
+        category: '機構級鏈上信貸 / RWA',
+        econClass: 'hybrid',
+        econBadge: '⚖️ 2. MIP-021 營收階梯回購入基金',
+        isEqualBurn: '否 (回購入 SSF 基金)',
+        parentProtocol: 'parent#maple-finance',
+        slugs: ['maple', 'syrup'],
+        price: 0.162754,
+        mcap: 189976655,
+        fdv: 206350070,
+        circSupply: 1167271959,
+        totalSupply: 1267875000,
+        maxSupply: null,
+        change24h: -3.58,
+        change7d: -14.70,
+        change30d: -32.33,
+        fees: { '24h': 457347, '7d': 1381709, '30d': 8727256 },
+        rev:  { '24h': 56696,  '7d': 196713,  '30d': 1303669 },
+        hold: { '24h': 5670,   '7d': 19672,   '30d': 130369 },
+        buybackShare: 1.0,
+        burnShare: 0.0,
+        annualEmissionPct: 2.50,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 2.50,
+        netSupplyNote: 'MIP-021 將 10%~30% 協議收入用於公開市場回購 SYRUP 並注入 Syrup Strategic Fund (SSF)，屬於真實買盤但非永久打入黑洞銷毀。流通率高達 92.1%。',
+        mechanismDetail: '機構信貸業務穩健成長，回購規則透明，惟代幣並未永久銷毀。',
+        trackerUrl: 'https://defillama.com/protocol/maple-finance',
+        trackerName: 'DefiLlama Maple 收益看板',
+        llamaUrl: 'https://defillama.com/protocol/maple-finance'
+      },
+      {
+        id: 'jupiter-exchange-solana',
+        priorityRank: 10,
+        priorityLabel: '優先級 #10',
+        symbol: 'JUP',
+        name: 'Jupiter',
+        category: 'Solana 聚合器 + 衍生品',
+        econClass: 'hybrid',
+        econBadge: '⚖️ 2. 50% 費用回購鎖倉 (Litterbox)',
+        isEqualBurn: '否 (回購長期鎖倉・非銷毀)',
+        parentProtocol: 'parent#jupiter',
+        slugs: ['jupiter-aggregator', 'jupiter-perpetual-exchange', 'jupiter-yolo'],
+        price: 0.275566,
+        mcap: 914285838,
+        fdv: 1889925173,
+        circSupply: 3319369204,
+        totalSupply: 6861485937,
+        maxSupply: 10000000000,
+        change24h: -1.09,
+        change7d: -9.67,
+        change30d: -13.82,
+        fees: { '24h': 366052, '7d': 2974508, '30d': 14874728 },
+        rev:  { '24h': 100663, '7d': 670087,  '30d': 3831892 },
+        hold: { '24h': 49746,  '7d': 333784,  '30d': 1911090 },
+        buybackShare: 1.0,
+        burnShare: 0.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 0.0,
+        netSupplyNote: '50% 協議費用確實在公開市場買入 JUP（30D 年化回購佔 FDV 約 1.23%），但買回之代幣係存入 Litterbox Trust 長期鎖倉而非永久銷毀；且流通率僅 48.4%，需考量每年 Jupuary 空投對流通盤之稀釋。',
+        mechanismDetail: '有實質市場回購買盤，但屬於鎖倉減少流通而非從總帳本抹除。',
+        trackerUrl: 'https://dune.com/browse/dashboards?q=jupiter%20buyback',
+        trackerName: 'Dune Jupiter Litterbox 回購看板',
+        llamaUrl: 'https://defillama.com/protocol/jupiter'
+      },
+      {
+        id: 'aave',
+        priorityRank: 11,
+        priorityLabel: '另列 (基本面強/回購暫停)',
+        symbol: 'AAVE',
+        name: 'Aave',
+        category: '多鏈借貸絕對龍頭',
+        econClass: 'paused_or_none',
+        econBadge: '⏸️ 4. 當期回購暫停 ($0) · 入 DAO 儲備',
+        isEqualBurn: '否 (入儲備且近30D為0)',
+        parentProtocol: 'parent#aave',
+        slugs: ['aave-v3', 'aave-v2', 'gho'],
+        price: 133.89,
+        mcap: 2066764465,
+        fdv: 2142172044,
+        circSupply: 15436777,
+        totalSupply: 16000000,
+        maxSupply: 16000000,
+        change24h: 1.67,
+        change7d: -7.41,
+        change30d: -19.99,
+        fees: { '24h': 1232980, '7d': 8267257, '30d': 37445328 },
+        rev:  { '24h': 155672,  '7d': 1057920, '30d': 4936278 },
+        hold: { '24h': 0,       '7d': 0,       '30d': 0 },
+        buybackShare: 0.0,
+        burnShare: 0.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 0.0,
+        netSupplyNote: '【重要修正】Aave 官方文件說明，回購之 AAVE 係進入 DAO Ecosystem Reserve（用於質押獎勵或補助），並非永久銷毀；且自 2026 年 4 月相關事件後回購曾暫停，截至 10 月下旬第三方鏈上紀錄顯示最近 30 日實際回購為 $0。本表已將當期價值捕捉與回購率誠實列為 0%，與其龐大的協議淨收入（30D $4.94M，年化約 $6,000萬）分開列示。',
+        mechanismDetail: '借貸基本面與 96.5% 全流通籌碼結構極佳，但投資人應將「現有協議賺錢能力（P/S 約 35x）」與「未來回購恢復的選擇權」分開評估，不應誤以為當下有 2.5% 銷毀率。',
+        trackerUrl: 'https://dune.com/browse/dashboards?q=aave%20revenue',
+        trackerName: 'Dune Aave 財報與儲備看板',
+        llamaUrl: 'https://defillama.com/protocol/aave'
+      },
+      {
+        id: 'morpho',
+        priorityRank: 12,
+        priorityLabel: '另列 (高成長選擇權)',
+        symbol: 'MORPHO',
+        name: 'Morpho',
+        category: '模組化借貸龍頭 (Morpho Blue)',
+        econClass: 'paused_or_none',
+        econBadge: '⏸️ 4. 尚未啟用協議收費與分潤 ($0)',
+        isEqualBurn: '否 (尚未開啟收費開關)',
+        parentProtocol: 'parent#morpho',
+        slugs: ['morpho-blue', 'morpho-midnight'],
+        price: 2.24,
+        mcap: 1574486142,
+        fdv: 2239157208,
+        circSupply: 703160160,
+        totalSupply: 1000000000,
+        maxSupply: 1000000000,
+        change24h: -1.25,
+        change7d: -0.10,
+        change30d: -11.07,
+        fees: { '24h': 857224, '7d': 5720935, '30d': 23268559 },
+        rev:  { '24h': 0,      '7d': 0,       '30d': 0 },
+        hold: { '24h': 0,      '7d': 0,       '30d': 0 },
+        buybackShare: 0.0,
+        burnShare: 0.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 0.0,
+        netSupplyNote: '總供給固定上限 10 億枚（流通率 70.3%），目前無協議回購與銷毀（0%），投資價值完全來自 110 億美元 TVL 的業務擴張與未來啟用費用開關的選擇權。',
+        mechanismDetail: '30 天產生 2,327 萬美元借貸利息費用（目前 100% 歸出借人），屬於金融科技成長股定位。',
+        trackerUrl: 'https://defillama.com/protocol/morpho',
+        trackerName: 'DefiLlama Morpho 數據看板',
+        llamaUrl: 'https://defillama.com/protocol/morpho'
+      },
+      {
+        id: 'ethena',
+        priorityRank: 13,
+        priorityLabel: '另列 (條件觸發回購)',
+        symbol: 'ENA',
+        name: 'Ethena',
+        category: '合成美元 USDe (基差套利)',
+        econClass: 'paused_or_none',
+        econBadge: '⏸️ 4. 回購保留於固定上限內・無銷毀',
+        isEqualBurn: '否 (回購不銷毀)',
+        parentProtocol: 'parent#ethena',
+        slugs: ['ethena-usde', 'ethena'],
+        price: 0.212433,
+        mcap: 2847946909,
+        fdv: 3186514025,
+        circSupply: 13406250000,
+        totalSupply: 15000000000,
+        maxSupply: 15000000000,
+        change24h: 7.89,
+        change7d: 7.98,
+        change30d: -14.26,
+        fees: { '24h': 3088731, '7d': 4435971, '30d': 16455262 },
+        rev:  { '24h': 6719,    '7d': 39155,   '30d': 87193 },
+        hold: { '24h': 0,       '7d': 0,       '30d': 0 },
+        buybackShare: 0.0,
+        burnShare: 0.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 0.0,
+        netSupplyNote: '總供給固定 150 億枚（流通率 89.4%），即使觸發 Fee Switch 回購，買回之 ENA 亦保留於基金會架構內而非永久銷毀。',
+        mechanismDetail: '總費用極高但絕大多數分給 sUSDe 質押者，對 ENA 持幣者的直接銷毀率為 0%。',
+        trackerUrl: 'https://defillama.com/protocol/ethena',
+        trackerName: 'DefiLlama Ethena 收益看板',
+        llamaUrl: 'https://defillama.com/protocol/ethena'
+      },
+      {
+        id: 'aerodrome-finance',
+        priorityRank: 14,
+        priorityLabel: '另列 (鎖倉分潤型)',
+        symbol: 'AERO',
+        name: 'Aerodrome',
+        category: 'Base 鏈龍頭 DEX (ve3,3)',
+        econClass: 'fee_share',
+        econBadge: '🔒 3. veAERO 鎖倉分潤 (伴隨 ~10.9% 增發)',
+        isEqualBurn: '否 (veAERO分潤・非銷毀)',
+        parentProtocol: 'parent#aerodrome',
+        slugs: ['aero-slipstream', 'aerodrome-v1'],
+        price: 0.689082,
+        mcap: 558072710,
+        fdv: 1383457355,
+        circSupply: 809611249,
+        totalSupply: 2007019188,
+        maxSupply: null,
+        change24h: -1.01,
+        change7d: -13.43,
+        change30d: -12.76,
+        fees: { '24h': 293473, '7d': 1428103, '30d': 2754689 },
+        rev:  { '24h': 262163, '7d': 1270877, '30d': 2295280 },
+        hold: { '24h': 259402, '7d': 1236357, '30d': 2260760 },
+        buybackShare: 0.0,
+        burnShare: 0.0,
+        annualEmissionPct: 10.90,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 10.90,
+        netSupplyNote: '【極易誤判警示】畫面上的高價值捕捉率（24H年化達17%~18%）主要反映分給 veAERO 鎖倉投票者的交易費與賄選收入，完全不等於銷毀率！此外 Aerodrome 官方公布 2026 年參考年化增發率約 +10.9%，未鎖倉之普通持幣者不僅領不到分潤，還會承受供給通膨。',
+        mechanismDetail: '必須將 AERO 長期鎖倉為 veAERO 並參與每週投票才能獲得分潤；分潤率與增發率分母及受益對象不同，不可直接相減當作通縮。',
+        trackerUrl: 'https://dune.com/browse/dashboards?q=aerodrome',
+        trackerName: 'Dune Aerodrome 收益與排放看板',
+        llamaUrl: 'https://defillama.com/protocol/aerodrome'
+      },
+      {
+        id: 'curve-dao-token',
+        priorityRank: 15,
+        priorityLabel: '另列 (鎖倉分潤型)',
+        symbol: 'CRV',
+        name: 'Curve Finance',
+        category: '穩定幣 DEX + crvUSD',
+        econClass: 'fee_share',
+        econBadge: '🔒 3. veCRV 鎖倉最高4年領 crvUSD 分潤',
+        isEqualBurn: '否 (veCRV分潤・非銷毀)',
+        parentProtocol: 'parent#curve-finance',
+        slugs: ['curve-dex', 'curve-llamalend'],
+        price: 0.328261,
+        mcap: 519717693,
+        fdv: 797786375,
+        circSupply: 1583125978,
+        totalSupply: 2430158435,
+        maxSupply: 3030303031,
+        change24h: -1.46,
+        change7d: -9.09,
+        change30d: -16.31,
+        fees: { '24h': 247841, '7d': 764419, '30d': 3869615 },
+        rev:  { '24h': 182657, '7d': 478896, '30d': 2117516 },
+        hold: { '24h': 179255, '7d': 463256, '30d': 2053242 },
+        buybackShare: 0.0,
+        burnShare: 0.0,
+        annualEmissionPct: 5.60,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 5.60,
+        netSupplyNote: '【極易誤判警示】Curve 將協議收入以 crvUSD 穩定幣分配給符合資格的 veCRV 持有人（最長須鎖倉 4 年），完全沒有銷毀 CRV（毛銷毀率 0%），且 CRV 每年仍有約 +5.6% 的流動性挖礦新增排放。',
+        mechanismDetail: '屬於「鎖倉收息型」工具，而非「通縮增值型」代幣，普通現貨持幣者無法獲得該分潤。',
+        trackerUrl: 'https://defillama.com/protocol/curve-finance',
+        trackerName: 'DefiLlama Curve 費用分潤看板',
+        llamaUrl: 'https://defillama.com/protocol/curve-finance'
+      },
+      {
+        id: 'gmx',
+        priorityRank: 16,
+        priorityLabel: '另列 (入國庫・分配暫停)',
+        symbol: 'GMX',
+        name: 'GMX',
+        category: '多鏈永續合約 DEX',
+        econClass: 'fee_share',
+        econBadge: '🔒 3. 回購累積於 Treasury (質押分配暫停)',
+        isEqualBurn: '否 (入國庫暫存・未銷毀)',
+        parentProtocol: 'parent#gmx',
+        slugs: ['gmx-v2-perps', 'gmx-solana', 'gmx-evm'],
+        price: 8.35,
+        mcap: 89212969,
+        fdv: 89212969,
+        circSupply: 10691358,
+        totalSupply: 10691358,
+        maxSupply: 13250000,
+        change24h: -4.70,
+        change7d: 9.04,
+        change30d: 8.27,
+        fees: { '24h': 127192, '7d': 881272, '30d': 5518051 },
+        rev:  { '24h': 100628, '7d': 674865, '30d': 4752810 },
+        hold: { '24h': 96501,  '7d': 642498, '30d': 4358637 },
+        buybackShare: 1.0,
+        burnShare: 0.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 0.0,
+        netSupplyNote: '【極易誤判警示】GMX 畫面上的 ~39%（24H年化）或 ~59%（30D年化）價值捕捉率最容易造成誤判！根據 GMX 官方文件，目前部分交易費雖用於回購 GMX，但購回之代幣係累積於 Treasury（國庫），質押獎勵分配仍處於暫停狀態（等待特定價格條件才會恢復）。因此既非已實現銷毀率（毛銷毀率 0%），也不代表今天買入就能領到該利息。',
+        mechanismDetail: '小市值（$89M）使「回購額 ÷ MCap」數字極為誇張，但代幣留在國庫並未銷毀，且質押發放暫停。',
+        trackerUrl: 'https://dune.com/gmx-io',
+        trackerName: 'Dune @gmx-io 官方數據看板',
+        llamaUrl: 'https://defillama.com/protocol/gmx'
+      },
+      {
+        id: 'pons',
+        priorityRank: 17,
+        priorityLabel: '高風險觀察 (營收驟降)',
+        symbol: 'PONS',
+        name: 'Pons',
+        category: '發射台 / 交易平台 (Launchpad)',
+        econClass: 'true_burn',
+        econBadge: '🔥 1. 平台回購 (高波動・待核實銷毀)',
+        isEqualBurn: '須核實鏈上永久銷毀量',
+        parentProtocol: 'parent#pons',
+        slugs: ['pons-v1', 'pons-v2'],
+        price: 0.266201,
+        mcap: 179005251,
+        fdv: 179005251,
+        circSupply: 671779825,
+        totalSupply: 671779825,
+        maxSupply: 1000000000,
+        change24h: -6.11,
+        change7d: 7.04,
+        change30d: -47.97,
+        fees: { '24h': 438368, '7d': 2343292, '30d': 19332369 },
+        rev:  { '24h': 67398,  '7d': 350936,  '30d': 2911159 },
+        hold: { '24h': 36642,  '7d': 295927,  '30d': 3658602 },
+        buybackShare: 1.0,
+        burnShare: 0.5,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: null,
+        netSupplyChange12m: -4.30,
+        netSupplyNote: '30D 帳面持幣者收益已從前期 809 萬美元快速腰斬至 365.9 萬美元（且近 7D 僅 29.6 萬美元、24H 僅 3.66 萬美元），高度依賴短期發幣熱度，且實際永久銷毀地址紀錄仍須嚴格核對。',
+        mechanismDetail: '典型小市值高波動發射台，切勿將高峰期單月收入直接線性外推為全年報酬。',
+        trackerUrl: 'https://defillama.com/protocol/pons',
+        trackerName: 'DefiLlama Pons 數據看板',
+        llamaUrl: 'https://defillama.com/protocol/pons'
+      },
+      {
+        id: 'binancecoin',
+        priorityRank: 18,
+        priorityLabel: '公鏈對照組 (Auto-Burn)',
+        symbol: 'BNB',
+        name: 'BNB Chain (BSC)',
+        category: 'CEX + 公鏈生態',
+        econClass: 'l1_chain',
+        econBadge: '⛓️ 5. BEP-95 + 季度 Auto-Burn (真通縮)',
+        isEqualBurn: '是 (無增發・每季大額銷毀)',
+        parentProtocol: null,
+        slugs: ['bsc'],
+        price: 745.41,
+        mcap: 98035198393,
+        fdv: 98035198393,
+        circSupply: 131511468,
+        totalSupply: 131511468,
+        maxSupply: 200000000,
+        change24h: -0.40,
+        change7d: 2.55,
+        change30d: -0.62,
+        fees: { '24h': 457140, '7d': 3203606, '30d': 14149980 },
+        rev:  { '24h': 45714,  '7d': 320361,  '30d': 1414995 },
+        hold: { '24h': 45714,  '7d': 320361,  '30d': 1414995 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: 4.80,
+        netSupplyChange12m: -4.80,
+        netSupplyNote: 'DefiLlama 僅抓取鏈上 BEP-95 Gas 燃燒（約 0.02%/年），但 BNB 真正的通縮主力是每季度的 Auto-Burn（無新增區塊印鈔獎勵），過去 12 個月實際總供給淨減少約 -4.80%。',
+        mechanismDetail: '100% 全流通且無區塊增發通膨，季度 Auto-Burn 持續將總量推向 1 億枚目標。',
+        trackerUrl: 'https://www.bnbburn.info/',
+        trackerName: 'BNBBurn.info (即時與季度銷毀追蹤)',
+        llamaUrl: 'https://defillama.com/chain/BSC'
+      },
+      {
+        id: 'tron',
+        priorityRank: 19,
+        priorityLabel: '公鏈對照組 (須扣區塊獎勵)',
+        symbol: 'TRX',
+        name: 'TRON (波場)',
+        category: '支付結算公鏈 (L1)',
+        econClass: 'l1_chain',
+        econBadge: '⛓️ 5. 手續費銷毀 vs 每日391.6萬枚獎勵',
+        isEqualBurn: '須扣區塊獎勵 (24H為淨增發)',
+        parentProtocol: null,
+        slugs: ['tron'],
+        price: 0.331063,
+        mcap: 31453597243,
+        fdv: 31453603763,
+        circSupply: 95019314311,
+        totalSupply: 95019334010,
+        maxSupply: null,
+        change24h: 0.36,
+        change7d: 0.21,
+        change30d: -0.89,
+        fees: { '24h': 816896, '7d': 5296225, '30d': 24121982 },
+        rev:  { '24h': 816896, '7d': 5296225, '30d': 24121982 },
+        hold: { '24h': 816896, '7d': 5296225, '30d': 24121982 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 1.50,
+        verifiedGrossBurnPct: 0.95,
+        netSupplyChange12m: 0.55,
+        netSupplyNote: '【關鍵驗證】TRON 雖然每日銷毀手續費（按24H $81.7萬折合約 247 萬枚 TRX，毛銷毀率 0.95%），但依官方區塊獎勵參數，理論每日新增約 391.6 萬枚 TRX（年化增發 +1.50%）。若每日銷毀維持 247 萬枚，反而代表每日淨增加約 144.6 萬枚 TRX（年化淨增發 +0.55%），而非淨通縮！唯有當單日銷毀超過 391.6 萬枚（約 $130 萬美元/日）時才會進入淨通縮。',
+        mechanismDetail: '完美示範「有銷毀不一定代表淨通縮」——必須將毛銷毀顆數減去每日固定區塊獎勵（391.6萬枚）才能得出真實供給變化。',
+        trackerUrl: 'https://tronscan.org/#/data/charts/supply',
+        trackerName: 'Tronscan 每日產出 vs 銷毀對照圖',
+        llamaUrl: 'https://defillama.com/chain/Tron'
+      },
+      {
+        id: 'ethereum',
+        priorityRank: 20,
+        priorityLabel: '公鏈對照組 (視Gas高低)',
+        symbol: 'ETH',
+        name: 'Ethereum',
+        category: '智能合約公鏈龍頭 (L1)',
+        econClass: 'l1_chain',
+        econBadge: '⛓️ 5. EIP-1559 銷毀 vs PoS 驗證增發',
+        isEqualBurn: '須扣 PoS 增發 (低Gas期微通膨)',
+        parentProtocol: null,
+        slugs: ['ethereum'],
+        price: 2337.42,
+        mcap: 285628622741,
+        fdv: 285628622741,
+        circSupply: 122173130,
+        totalSupply: 122173130,
+        maxSupply: null,
+        change24h: -0.06,
+        change7d: -1.92,
+        change30d: -12.09,
+        fees: { '24h': 246221, '7d': 1869915, '30d': 13225095 },
+        rev:  { '24h': 51292,  '7d': 438289,  '30d': 4263788 },
+        hold: { '24h': 51292,  '7d': 438289,  '30d': 4263788 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 0.78,
+        verifiedGrossBurnPct: 0.02,
+        netSupplyChange12m: 0.76,
+        netSupplyNote: 'EIP-1559 雖將 Base Fee 100% 銷毀（24H 僅約 22 枚 ETH），但 PoS 驗證者每日固定新增約 2,600 枚 ETH（年化 +0.78%）。在當前低 Gas 環境下，ETH 處於年化約 +0.76% 的微幅淨增發狀態。',
+        mechanismDetail: '同屬「毛銷毀 < 區塊增發」案例，需透過 Ultrasound.money 對照即時淨供給變化。',
+        trackerUrl: 'https://ultrasound.money/',
+        trackerName: 'Ultrasound.money (ETH 銷毀 vs 增發)',
+        llamaUrl: 'https://defillama.com/chain/Ethereum'
+      },
+      {
+        id: 'solana',
+        priorityRank: 21,
+        priorityLabel: '公鏈對照組 (質押通膨)',
+        symbol: 'SOL',
+        name: 'Solana',
+        category: '高頻交易公鏈 (L1)',
+        econClass: 'l1_chain',
+        econBadge: '⛓️ 5. 50% Base Fee 銷毀 vs 質押增發',
+        isEqualBurn: '否 (質押增發遠大於銷毀)',
+        parentProtocol: null,
+        slugs: ['solana'],
+        price: 101.01,
+        mcap: 59594210928,
+        fdv: 64306887669,
+        circSupply: 589983700,
+        totalSupply: 636639280,
+        maxSupply: null,
+        change24h: -0.38,
+        change7d: -2.69,
+        change30d: -13.97,
+        fees: { '24h': 527147, '7d': 3736332, '30d': 23823203 },
+        rev:  { '24h': 38620,  '7d': 274888,  '30d': 2855306 },
+        hold: { '24h': 38620,  '7d': 274888,  '30d': 2855306 },
+        buybackShare: 1.0,
+        burnShare: 1.0,
+        annualEmissionPct: 4.50,
+        verifiedGrossBurnPct: 0.05,
+        netSupplyChange12m: 4.45,
+        netSupplyNote: '雖然底層銷毀 50% 基礎費（年化毛銷毀僅約 0.05%），但 Solana 節點質押通膨率約 +4.50%/年，因此整體總供給每年仍淨增加約 +4.45%。',
+        mechanismDetail: '公鏈代幣不能只看銷毀金額，必須扣除 PoS 驗證者質押獎勵增發。',
+        trackerUrl: 'https://solscan.io/',
+        trackerName: 'Solscan 鏈上費率與供應追蹤',
+        llamaUrl: 'https://defillama.com/chain/Solana'
+      },
+      {
+        id: 'lido-dao',
+        priorityRank: 22,
+        priorityLabel: '另列 (純國庫留存)',
+        symbol: 'LDO',
+        name: 'Lido',
+        category: '以太坊流動性質押 (stETH)',
+        econClass: 'paused_or_none',
+        econBadge: '⏸️ 4. 收入留存 DAO 國庫 ($0 回購)',
+        isEqualBurn: '否 (無回購亦無銷毀)',
+        parentProtocol: null,
+        slugs: ['lido'],
+        price: 0.369562,
+        mcap: 306593297,
+        fdv: 369581980,
+        circSupply: 829567764,
+        totalSupply: 1000000000,
+        maxSupply: 1000000000,
+        change24h: -0.22,
+        change7d: -2.09,
+        change30d: -18.77,
+        fees: { '24h': 1564739, '7d': 11277820, '30d': 50010075 },
+        rev:  { '24h': 95075,   '7d': 685408,   '30d': 3057788 },
+        hold: { '24h': 0,       '7d': 0,        '30d': 0 },
+        buybackShare: 0.0,
+        burnShare: 0.0,
+        annualEmissionPct: 0.0,
+        verifiedGrossBurnPct: 0.0,
+        netSupplyChange12m: 0.0,
+        netSupplyNote: '總供給 10 億枚，目前無回購亦無銷毀（0%），30D 逾 305 萬美元協議淨收入留存於 DAO 國庫。',
+        mechanismDetail: '高營收但尚未開啟代幣價值捕捉機制的代表。',
+        trackerUrl: 'https://defillama.com/protocol/lido',
+        trackerName: 'DefiLlama Lido 國庫收入看板',
+        llamaUrl: 'https://defillama.com/protocol/lido'
+      }
+    ];
+
+    let currentTimeframe = '30d';
+    let currentFilter = 'all';
+    let currentSort = 'priority';
+    let expandedRowId = null;
+
+    function fmtUSD(val) {
+      if (val === null || val === undefined || isNaN(val)) return '$0';
+      if (val >= 1e9) return '$' + (val / 1e9).toFixed(2) + 'B';
+      if (val >= 1e6) return '$' + (val / 1e6).toFixed(2) + 'M';
+      if (val >= 1e3) return '$' + (val / 1e3).toFixed(1) + 'K';
+      return '$' + val.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+
+    function fmtSupply(val) {
+      if (!val || val <= 0) return '無上限 (∞)';
+      if (val >= 1e12) return (val / 1e12).toFixed(2) + ' 兆';
+      if (val >= 1e8) return (val / 1e8).toFixed(2) + ' 億';
+      if (val >= 1e4) return (val / 1e4).toFixed(1) + ' 萬';
+      return Math.round(val).toLocaleString('en-US');
+    }
+
+    function fmtPrice(val) {
+      if (!val && val !== 0) return '--';
+      if (val >= 100) return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (val >= 1) return '$' + val.toFixed(2);
+      if (val >= 0.01) return '$' + val.toFixed(4);
+      return '$' + val.toFixed(6);
+    }
+
+    function getAnnualMultiplier(tf) {
+      if (tf === '24h') return 365;
+      if (tf === '7d') return 365 / 7;
+      return 365 / 30;
+    }
+
+    function getPriceChange(item, tf) {
+      if (tf === '24h') return item.change24h || 0;
+      if (tf === '7d') return item.change7d || 0;
+      return item.change30d || 0;
+    }
+
+    function getCircRatio(item) {
+      if (!item.circSupply || !item.totalSupply || item.totalSupply <= 0) return 100;
+      return Math.min(100, (item.circSupply / item.totalSupply) * 100);
+    }
+
+    function getAccrualMcapRate(item, tf) {
+      const holdVal = item.hold[tf] || 0;
+      if (!item.mcap || item.mcap <= 0 || holdVal <= 0) return 0;
+      return ((holdVal * getAnnualMultiplier(tf)) / item.mcap) * 100;
+    }
+
+    function getActualBuybackFdvRate(item, tf) {
+      const holdVal = (item.hold[tf] || 0) * (item.buybackShare !== undefined ? item.buybackShare : 1);
+      const denom = item.fdv && item.fdv > 0 ? item.fdv : item.mcap;
+      if (!denom || denom <= 0 || holdVal <= 0) return 0;
+      return ((holdVal * getAnnualMultiplier(tf)) / denom) * 100;
+    }
+
+    function getGrossBurnRate(item, tf) {
+      if (item.burnShare === 0) return 0;
+      if (item.verifiedGrossBurnPct !== null && item.verifiedGrossBurnPct !== undefined && tf === '30d') {
+        return item.verifiedGrossBurnPct;
+      }
+      const burnUsd = (item.hold[tf] || 0) * (item.burnShare || 0);
+      if (!item.price || item.price <= 0 || !item.totalSupply || item.totalSupply <= 0 || burnUsd <= 0) return 0;
+      const annualBurnTokens = (burnUsd * getAnnualMultiplier(tf)) / item.price;
+      return (annualBurnTokens / item.totalSupply) * 100;
+    }
+
+    function loadSimPreset(symbol) {
+      const presets = {
+        'HYPE': { dailyWan: 205.0, mcapB: 226.0, fdvB: 900.5, execPct: 100, emissionPct: 0.35, label: 'HYPE 截圖範例 ($2.05M/日 · 流通市值 $22.6B)' },
+        'CAKE': { dailyWan: 8.72,  mcapB: 7.15,  fdvB: 7.38,  execPct: 100, emissionPct: 2.19, label: 'CAKE 實績範例 (銷毀率 > 增發率 +2.19% = 淨通縮)' },
+        'UNI':  { dailyWan: 23.83, mcapB: 45.30, fdvB: 64.33, execPct: 100, emissionPct: 0.0,  label: 'UNI 實績範例 (Firepit 100% 永久銷毀 · 0% 增發)' },
+        'GMX':  { dailyWan: 9.65,  mcapB: 0.89,  fdvB: 0.89,  execPct: 0,   emissionPct: 0.0,  label: 'GMX 警示範例 (價值捕捉率 39% · 但入國庫暫存 = 0% 銷毀)' },
+        'AERO': { dailyWan: 25.94, mcapB: 5.58,  fdvB: 13.83, execPct: 0,   emissionPct: 10.9, label: 'AERO 警示範例 (veAERO 分潤 0% 銷毀 · 伴隨 +10.9% 增發)' },
+        'TRX':  { dailyWan: 81.69, mcapB: 314.5, fdvB: 314.5, execPct: 100, emissionPct: 1.50, label: 'TRX 警示範例 (毛銷毀 0.95% < 區塊獎勵 +1.50% = 淨增發)' }
+      };
+      const p = presets[symbol];
+      if (!p) return;
+      document.getElementById('simDailyUsd').value = p.dailyWan;
+      document.getElementById('simMcapB').value = p.mcapB;
+      document.getElementById('simFdvB').value = p.fdvB;
+      document.getElementById('simBurnExecPct').value = p.execPct;
+      document.getElementById('simEmissionPct').value = p.emissionPct;
+      document.getElementById('simPresetLabel').textContent = p.label;
+      updateSimulator();
+    }
+
+    function loadItemIntoSim(id, event) {
+      if (event) event.stopPropagation();
+      const item = PROTOCOLS.find(x => x.id === id);
+      if (!item) return;
+      const tf = currentTimeframe;
+      const dailyUsdWan = tf === '24h' ? (item.hold['24h'] / 1e4) : (tf === '7d' ? (item.hold['7d'] / 7 / 1e4) : (item.hold['30d'] / 30 / 1e4));
+      document.getElementById('simDailyUsd').value = dailyUsdWan.toFixed(2);
+      document.getElementById('simMcapB').value = (item.mcap / 1e8).toFixed(2);
+      document.getElementById('simFdvB').value = (item.fdv / 1e8).toFixed(2);
+      document.getElementById('simBurnExecPct').value = Math.round((item.burnShare || 0) * 100);
+      document.getElementById('simEmissionPct').value = (item.annualEmissionPct || 0).toFixed(2);
+      document.getElementById('simPresetLabel').textContent = `${item.symbol} (${tf.toUpperCase()} 日均基準)`;
+      updateSimulator();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateSimulator() {
+      const dailyWan = parseFloat(document.getElementById('simDailyUsd').value) || 0;
+      const mcapYi = parseFloat(document.getElementById('simMcapB').value) || 1;
+      const fdvYi = parseFloat(document.getElementById('simFdvB').value) || mcapYi;
+      const execPct = parseFloat(document.getElementById('simBurnExecPct').value) || 0;
+      const emissionPct = parseFloat(document.getElementById('simEmissionPct').value) || 0;
+
+      document.getElementById('simBurnExecLabel').textContent = execPct + '%';
+
+      const annualYi = (dailyWan * 365) / 10000;
+      const mcapRate = mcapYi > 0 ? (annualYi / mcapYi) * 100 : 0;
+      const fdvRate = fdvYi > 0 ? (annualYi / fdvYi) * 100 : 0;
+      const grossBurn = fdvRate * (execPct / 100);
+      const netSupplyChange = emissionPct - grossBurn;
+
+      document.getElementById('simOutMcapRate').textContent = mcapRate.toFixed(2) + '%';
+      document.getElementById('simOutFdvRate').textContent = fdvRate.toFixed(2) + '%';
+      document.getElementById('simOutGrossBurn').textContent = grossBurn.toFixed(2) + '%' + (execPct === 0 ? ' (無永久銷毀)' : '');
+
+      const netEl = document.getElementById('simOutNetSupply');
+      if (netSupplyChange < -0.01) {
+        netEl.textContent = `${netSupplyChange.toFixed(2)}% (🟢 淨通縮)`;
+        netEl.className = 'text-xl font-bold text-emerald-500 mt-1';
+      } else if (netSupplyChange > 0.01) {
+        netEl.textContent = `+${netSupplyChange.toFixed(2)}% (🟠 淨增發通膨)`;
+        netEl.className = 'text-xl font-bold text-amber-500 mt-1';
+      } else {
+        netEl.textContent = `0.00% (⚖️ 供給持平)`;
+        netEl.className = 'text-xl font-bold text-[var(--foreground)] mt-1';
+      }
+    }
+
+    function setTimeframe(tf) {
+      currentTimeframe = tf;
+      ['24h', '7d', '30d'].forEach(key => {
+        const btn = document.getElementById('tf-' + key);
+        if (key === tf) {
+          btn.className = 'tf-btn px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]';
+        } else {
+          btn.className = 'tf-btn px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        }
+      });
+      renderAll();
+    }
+
+    function setFilter(flt) {
+      currentFilter = flt;
+      ['all', 'true_burn', 'hybrid', 'fee_share', 'paused_or_none', 'l1_chain'].forEach(key => {
+        const btn = document.getElementById('flt-' + key);
+        if (key === flt) {
+          btn.className = 'flt-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)]';
+        } else {
+          btn.className = 'flt-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border border-[var(--border)] text-[var(--muted-foreground)]';
+        }
+      });
+      renderAll();
+    }
+
+    function setSort(sortKey) {
+      currentSort = sortKey;
+      document.getElementById('sortSelect').value = sortKey;
+      renderAll();
+    }
+
+    function toggleRow(id) {
+      expandedRowId = (expandedRowId === id) ? null : id;
+      renderAll();
+    }
+
+    function getFilteredAndSorted() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const tf = currentTimeframe;
+
+      let list = PROTOCOLS.filter(item => {
+        if (currentFilter !== 'all' && item.econClass !== currentFilter) return false;
+        if (q && !(item.symbol.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q))) {
+          return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (currentSort === 'priority') return a.priorityRank - b.priorityRank;
+        if (currentSort === 'netDeflation') return a.netSupplyChange12m - b.netSupplyChange12m;
+        if (currentSort === 'buybackFdv') return getActualBuybackFdvRate(b, tf) - getActualBuybackFdvRate(a, tf);
+        if (currentSort === 'holders') return (b.hold[tf] || 0) - (a.hold[tf] || 0);
+        if (currentSort === 'grossBurn') return getGrossBurnRate(b, tf) - getGrossBurnRate(a, tf);
+        if (currentSort === 'accrualMcap') return getAccrualMcapRate(b, tf) - getAccrualMcapRate(a, tf);
+        if (currentSort === 'revenue') return (b.rev[tf] || 0) - (a.rev[tf] || 0);
+        if (currentSort === 'circRatio') return getCircRatio(b) - getCircRatio(a);
+        return 0;
+      });
+
+      return list;
+    }
+
+    function renderAll() {
+      const tf = currentTimeframe;
+      const tfLabel = tf === '24h' ? '24H' : (tf === '7d' ? '7D' : '30D');
+      const list = getFilteredAndSorted();
+
+      document.getElementById('thPriceChange').textContent = tfLabel + ' 漲跌';
+      document.getElementById('thRevenue').textContent = tfLabel + ' 協議淨收入';
+      document.getElementById('thHolders').textContent = tfLabel + ' 價值捕捉額';
+
+      document.getElementById('tableCountInfo').textContent = `顯示 ${list.length} 個項目 · 當前週期：${tfLabel} · 依「${document.getElementById('sortSelect').options[document.getElementById('sortSelect').selectedIndex].text.replace('排序：', '')}」排序`;
+
+      const rowsHtml = list.map((item) => {
+        const revVal = item.rev[tf] || 0;
+        const holdVal = item.hold[tf] || 0;
+        const pChange = getPriceChange(item, tf);
+        const pChangeClass = pChange >= 0 ? 'text-emerald-500 font-semibold' : 'text-rose-500 font-semibold';
+        const pChangeSign = pChange >= 0 ? '+' : '';
+
+        const circRatio = getCircRatio(item);
+        const circBarColor = circRatio >= 85 ? 'bg-emerald-500' : (circRatio >= 50 ? 'bg-amber-500' : 'bg-orange-500');
+        const circTextColor = circRatio >= 85 ? 'text-emerald-500' : (circRatio >= 50 ? 'text-amber-500' : 'text-orange-500');
+
+        const accrualMcap = getAccrualMcapRate(item, tf);
+        const buybackFdv = getActualBuybackFdvRate(item, tf);
+        const grossBurn = getGrossBurnRate(item, tf);
+        const netChange = item.netSupplyChange12m;
+
+        let netBadgeHtml = '';
+        if (netChange < -0.05) {
+          netBadgeHtml = `<div class="font-bold text-emerald-500">${netChange.toFixed(2)}% /年</div><div class="text-xs text-emerald-500">🟢 實質淨通縮</div>`;
+        } else if (netChange > 0.05) {
+          netBadgeHtml = `<div class="font-bold text-amber-500">+${netChange.toFixed(2)}% /年</div><div class="text-xs text-amber-500">🟠 淨增發 (通膨)</div>`;
+        } else {
+          netBadgeHtml = `<div class="font-semibold text-[var(--muted-foreground)]">0.00%</div><div class="text-xs text-[var(--muted-foreground)]">⚖️ 總供給固定</div>`;
+        }
+
+        const isExpanded = expandedRowId === item.id;
+
+        return `
+          <tr onclick="toggleRow('${item.id}')" class="hover:bg-[var(--background)] transition cursor-pointer">
+            <td class="py-3.5 px-2.5 text-center">
+              <span class="px-2 py-0.5 text-xs rounded font-semibold ${item.priorityRank <= 5 ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30' : 'bg-[var(--secondary)] text-[var(--secondary-foreground)]'}">
+                ${item.priorityLabel}
+              </span>
+            </td>
+            <td class="py-3.5 px-2.5">
+              <div class="font-bold text-[var(--foreground)] flex items-center gap-1.5">
+                <span>${item.name}</span>
+                <span class="px-1.5 py-0.5 text-xs rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold">${item.symbol}</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${item.econBadge}</div>
+            </td>
+            <td class="py-3.5 px-2.5 text-right">
+              <div class="font-bold text-[var(--foreground)]">${fmtPrice(item.price)}</div>
+              <div class="text-xs ${pChangeClass}">${pChangeSign}${pChange.toFixed(2)}%</div>
+            </td>
+            <td class="py-3.5 px-2.5 text-right">
+              <div class="font-semibold text-[var(--foreground)]">MCap: ${fmtUSD(item.mcap)}</div>
+              <div class="text-xs text-[var(--muted-foreground)]">FDV: ${fmtUSD(item.fdv)}</div>
+            </td>
+            <td class="py-3.5 px-2.5 text-right min-w-[130px]">
+              <div class="text-xs font-medium text-[var(--foreground)]">
+                ${fmtSupply(item.circSupply)} / <span class="text-[var(--muted-foreground)]">${fmtSupply(item.totalSupply)}</span>
+              </div>
+              <div class="flex items-center justify-end gap-1.5 mt-1">
+                <div class="w-14 h-1.5 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+                  <div class="h-full ${circBarColor}" style="width: ${circRatio}%"></div>
+                </div>
+                <span class="text-xs font-bold ${circTextColor}">${circRatio.toFixed(1)}%</span>
+              </div>
+            </td>
+            <td class="py-3.5 px-2.5 text-right">
+              <div class="text-xs text-[var(--muted-foreground)]">淨收: ${fmtUSD(revVal)}</div>
+              <div class="font-bold ${holdVal > 0 ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">捕捉: ${fmtUSD(holdVal)}</div>
+            </td>
+            <td class="py-3.5 px-2.5 text-right">
+              <div class="font-semibold text-[var(--foreground)]">${accrualMcap.toFixed(2)}%</div>
+              <div class="text-xs text-[var(--muted-foreground)]">${item.isEqualBurn}</div>
+            </td>
+            <td class="py-3.5 px-2.5 text-right">
+              <div class="font-bold ${buybackFdv >= 3 ? 'text-blue-500' : 'text-[var(--foreground)]'}">${buybackFdv.toFixed(2)}%</div>
+              <div class="text-xs text-[var(--muted-foreground)]">${item.buybackShare > 0 ? '真買盤 ÷ FDV' : '無直接回購'}</div>
+            </td>
+            <td class="py-3.5 px-2.5 text-right">
+              <div class="font-bold ${grossBurn > 0 ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">${grossBurn.toFixed(2)}%</div>
+              <div class="text-xs text-[var(--muted-foreground)]">${grossBurn > 0 ? '毛銷毀 ÷ 總量' : '0% (非銷毀)'}</div>
+            </td>
+            <td class="py-3.5 px-2.5 text-right">
+              ${netBadgeHtml}
+            </td>
+          </tr>
+          ${isExpanded ? `
+          <tr class="bg-[var(--background)]">
+            <td colspan="10" class="p-4">
+              <div class="border border-[var(--border)] rounded-lg p-4 bg-[var(--card)] space-y-3">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                  <div class="font-bold text-sm text-[var(--foreground)]">
+                    🔍 ${item.name} (${item.symbol}) 銷毀 vs. 增發實證拆解與代幣經濟學審計
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="loadItemIntoSim('${item.id}', event)" class="px-3 py-1 rounded text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 cursor-pointer">
+                      🧮 帶入上方估算器試算
+                    </button>
+                    <a href="${item.trackerUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+                      ↗ 鏈上驗證看板：${item.trackerName}
+                    </a>
+                    <a href="${item.llamaUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 rounded text-xs font-medium border border-[var(--border)] text-[var(--foreground)] hover:opacity-80">
+                      ↗ DefiLlama 財報頁
+                    </a>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs space-y-1.5">
+                  <div class="font-semibold text-[var(--foreground)]">📊 供給與淨通縮審計結論：</div>
+                  <p class="text-[var(--muted-foreground)] leading-relaxed">${item.netSupplyNote}</p>
+                  <p class="text-[var(--muted-foreground)] leading-relaxed border-t border-[var(--border)] pt-1.5">💡 <strong>價值捕捉機制補充：</strong>${item.mechanismDetail}</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                  <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                    <span class="text-[var(--muted-foreground)]">流通量 / 總量：</span>
+                    <div class="font-bold mt-0.5">${fmtSupply(item.circSupply)} / ${fmtSupply(item.totalSupply)} (${circRatio.toFixed(1)}%)</div>
+                  </div>
+                  <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                    <span class="text-[var(--muted-foreground)]">最大硬頂上限 (Max Supply)：</span>
+                    <div class="font-bold mt-0.5">${item.maxSupply ? fmtSupply(item.maxSupply) + ' ' + item.symbol : '無固定硬頂'}</div>
+                  </div>
+                  <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                    <span class="text-[var(--muted-foreground)]">年化參考新增供給/增發率：</span>
+                    <div class="font-bold mt-0.5 ${item.annualEmissionPct > 0 ? 'text-amber-500' : 'text-emerald-500'}">+${(item.annualEmissionPct || 0).toFixed(2)}% /年</div>
+                  </div>
+                  <div class="p-2.5 rounded bg-[var(--background)] border border-[var(--border)]">
+                    <span class="text-[var(--muted-foreground)]">1D / 7D / 30D 價值捕捉額：</span>
+                    <div class="font-bold mt-0.5">${fmtUSD(item.hold['24h'])} / ${fmtUSD(item.hold['7d'])} / ${fmtUSD(item.hold['30d'])}</div>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+          ` : ''}
+        `;
+      }).join('');
+
+      document.getElementById('tableBody').innerHTML = rowsHtml;
+    }
+
+    async function syncLiveAPIs() {
+      const btn = document.getElementById('refreshBtn');
+      const icon = document.getElementById('refreshIcon');
+      const text = document.getElementById('refreshText');
+      const badge = document.getElementById('syncStatusBadge');
+
+      icon.textContent = '⏳';
+      text.textContent = '正在連線 DefiLlama & CoinGecko...';
+      btn.disabled = true;
+
+      try {
+        const cgIds = PROTOCOLS.map(p => p.id).join(',');
+        const [feesRes, revRes, holdRes, cgRes] = await Promise.all([
+          fetch('https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true&dataType=dailyFees').then(r => r.json()),
+          fetch('https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true&dataType=dailyRevenue').then(r => r.json()),
+          fetch('https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true&dataType=dailyHoldersRevenue').then(r => r.json()),
+          fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${cgIds}&order=market_cap_desc&sparkline=false&price_change_percentage=24h,7d,30d`).then(r => r.json())
+        ]);
+
+        const sumLlama = (protocolsList, parent, slugs) => {
+          const matched = (protocolsList || []).filter(p =>
+            (parent && p.parentProtocol === parent) || (slugs && slugs.includes(p.slug))
+          );
+          return {
+            '24h': Math.round(matched.reduce((s, x) => s + (Number(x.total24h) || 0), 0)),
+            '7d':  Math.round(matched.reduce((s, x) => s + (Number(x.total7d) || 0), 0)),
+            '30d': Math.round(matched.reduce((s, x) => s + (Number(x.total30d) || 0), 0))
+          };
+        };
+
+        PROTOCOLS.forEach(item => {
+          if (feesRes && feesRes.protocols) {
+            const f = sumLlama(feesRes.protocols, item.parentProtocol, item.slugs);
+            if (f['24h'] > 0 || f['7d'] > 0) item.fees = f;
+          }
+          if (revRes && revRes.protocols) {
+            const r = sumLlama(revRes.protocols, item.parentProtocol, item.slugs);
+            if (r['24h'] > 0 || r['7d'] > 0) item.rev = r;
+          }
+          if (holdRes && holdRes.protocols) {
+            const h = sumLlama(holdRes.protocols, item.parentProtocol, item.slugs);
+            item.hold = h;
+          }
+
+          if (Array.isArray(cgRes)) {
+            const coin = cgRes.find(c => c.id === item.id);
+            if (coin) {
+              item.price = coin.current_price || item.price;
+              item.mcap = coin.market_cap || item.mcap;
+              item.fdv = coin.fully_diluted_valuation || item.mcap || item.fdv;
+              if (coin.circulating_supply) item.circSupply = coin.circulating_supply;
+              if (coin.total_supply) item.totalSupply = coin.total_supply;
+              if (coin.max_supply) item.maxSupply = coin.max_supply;
+              if (coin.price_change_percentage_24h_in_currency !== undefined) item.change24h = coin.price_change_percentage_24h_in_currency;
+              if (coin.price_change_percentage_7d_in_currency !== undefined) item.change7d = coin.price_change_percentage_7d_in_currency;
+              if (coin.price_change_percentage_30d_in_currency !== undefined) item.change30d = coin.price_change_percentage_30d_in_currency;
+            }
+          }
+        });
+
+        const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+        badge.textContent = `✅ 已同步最新鏈上 API (${nowStr})`;
+        badge.className = 'px-2.5 py-0.5 text-xs font-medium rounded-full border border-emerald-500/40 text-emerald-500';
+      } catch (err) {
+        badge.textContent = `⚡ 使用內建即時快照 (2026-10-30)`;
+      } finally {
+        icon.textContent = '🔄';
+        text.textContent = '同步最新 API 數據';
+        btn.disabled = false;
+        renderAll();
+      }
+    }
+
+    function exportCSV() {
+      const tf = currentTimeframe;
+      const list = getFilteredAndSorted();
+      const headers = [
+        'Priority_Rank', 'Symbol', 'Name', 'Economic_Category', 'Price_USD',
+        'MarketCap_USD', 'FDV_USD', 'Circulating_Supply', 'Total_Supply', 'Circulating_Ratio_Pct',
+        `Revenue_${tf}_USD`, `HoldersAccrual_${tf}_USD`,
+        'Accrual_to_MCap_Pct', 'Actual_Buyback_to_FDV_Pct', 'Gross_Burn_Rate_Pct', 'Net_Supply_Change_12M_Pct'
+      ];
+      const rows = list.map((item) => [
+        item.priorityRank,
+        item.symbol,
+        `"${item.name}"`,
+        `"${item.econBadge}"`,
+        item.price,
+        item.mcap,
+        item.fdv,
+        Math.round(item.circSupply || 0),
+        Math.round(item.totalSupply || 0),
+        getCircRatio(item).toFixed(2),
+        item.rev[tf] || 0,
+        item.hold[tf] || 0,
+        getAccrualMcapRate(item, tf).toFixed(2),
+        getActualBuybackFdvRate(item, tf).toFixed(2),
+        getGrossBurnRate(item, tf).toFixed(2),
+        item.netSupplyChange12m.toFixed(2)
+      ]);
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `crypto_strict_tokenomics_${tf}_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    updateSimulator();
+    renderAll();
+    syncLiveAPIs();
+  </script>
+</body>
+</html>
