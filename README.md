@@ -123,3 +123,51 @@
 3. **內建功能**：
    * **🧮 年化價值捕捉與淨供給變化估算器**：自由調整每日回購金額、MCap、FDV、實際執行銷毀比例與年化增發率，一鍵帶入 `HYPE`、`CAKE`、`UNI`、`GMX`、`AERO`、`TRX` 等實證情境。
    * **📊 週期與分類切換**：支援 `30D（推薦）` / `7D` / `24H` 切換，以及依五大經濟權益分類篩選、CSV 完整報表匯出與深淺色主題切換。
+
+
+---
+
+## 六、 Transformer & Attention 加密貨幣 15 分鐘線 (15m) 預測與交易回測 (`BTCUSDT` & `ETHUSDT`)
+
+本專案亦實作了近年最新 Transformer 與 Attention 量化交易論文架構，並針對比特幣（`BTCUSDT`）與以太坊（`ETHUSDT`）執行過去一年（`2025-11-30 19:15` 至 `2026-11-30 19:00`，每幣種 **35,040 根 15 分鐘 K 線**，外加前置 7,200 根 15m K 線熱身訓練集）的 **Walk-Forward 滾動樣本外回測**（每 60 天 = 5,760 根 15m K 線重新訓練 PyTorch 模型，扣除雙邊調倉手續費 5 bps）。
+
+* **回測主程式**：`transformer_crypto_backtest_15m.py`
+* **互動式回測視覺化儀表板**：`transformer_backtest_dashboard.html`
+* **完整回測結果 JSON**：`data/transformer_backtest_15m_results.json`
+
+### 1. 最新代表性論文與開源 GitHub 檢索對照表
+
+| 論文標題與時間 | 識別碼與連結 | 對應開源 GitHub (已驗證 Checked) | 核心 Attention 機制與可移植模組 |
+| :--- | :--- | :--- | :--- |
+| **CryptoGAT: Are Time Series Models Effective for Cryptocurrency Forecasting?** (2026-06) | [arXiv:2606.27670](https://arxiv.org/abs/2606.27670) | [FanBroWell/CryptoGAT](https://github.com/FanBroWell/CryptoGAT) | 指出單一幣種時間序列注意力（如單變數 PatchTST）在極端波動下易失效，提出將預測轉為**跨資產圖注意力 (Cross-Asset Attention)**。 |
+| **TFT-ACB-XML: Customized Temporal Fusion Transformer & Attention-BiLSTM** (2026-02) | [arXiv:2602.12380](https://arxiv.org/abs/2602.12380) | [thuml/Time-Series-Library](https://github.com/thuml/Time-Series-Library) | 結合 TFT **變數選擇網路 (Variable Selection Network, VSN)**、日內時段位置編碼與雙向循環注意力層，並於決策層進行多模型集成。 |
+| **Hybrid Attention-Based Transformer + GRU for Cryptocurrency Prices** (2025-04) | [arXiv:2504.17079](https://arxiv.org/abs/2504.17079) | [AndrzejMiskow/TradeAI](https://github.com/AndrzejMiskow/TradeAI-Advancing-Algorithmic-Trading-Systems-with-Time-Series-Transformer-for-Cryptocurrency-Data) | 以 GRU 提取局部高頻 K 線序列動態，再交由 Multi-Head Self-Attention 捕捉長程趨勢與跨週期依賴。 |
+| **TLOB: Transformer with Dual Attention for Price Trend Prediction** (2025-02) | [arXiv:2502.15757](https://arxiv.org/abs/2502.15757) | [LeonardoBerti00/TLOB](https://github.com/LeonardoBerti00/TLOB) | 提出空間（跨特徵）與時間（跨時間步）雙重注意力機制（Dual Attention），並強調將交易成本納入趨勢標籤定義。 |
+| **PRICE: Systematic Study of LLM Adaptation for Bitcoin Forecasting** (2026-09) | [arXiv:2609.05235](https://arxiv.org/abs/2609.05235) | 作者實驗框架 (arXiv 全文) | 驗證量化 LLaMA-3 結合 LoRA 與遞迴推論在比特幣短線預測上可媲美專用時序基礎模型。 |
+| **Trading with the Momentum Transformer** & **OmniFormer PatchTST** | [arXiv:2112.08534](https://arxiv.org/abs/2112.08534)<br>[arXiv:2211.14730](https://arxiv.org/abs/2211.14730) | • [kieranjwood/trading-momentum-transformer](https://github.com/kieranjwood/trading-momentum-transformer)<br>• [TheQuantScientist/OmniFormer](https://github.com/TheQuantScientist/OmniFormer)<br>• [thuml/iTransformer](https://github.com/thuml/iTransformer) | 直接以**可微分夏普比率 (Differentiable Sharpe Ratio)** 為損失函數輸出目標倉位，並採用 **RevIN (可逆實例正規化)** 解決加密貨幣非平穩價格偏移。 |
+
+---
+
+### 2. 近一年 15 分鐘線 (35,040 根 K 線) 樣本外回測實績總結 (`2025-11-30` ~ `2026-11-30`)
+
+#### (A) 比特幣 (`BTCUSDT` · 期初 `\$91,346.67` $\rightarrow$ 期末 `\$58,325.13`)
+| 策略名稱 | 累計淨報酬 | 超額報酬 (vs B&H) | 夏普比率 (Sharpe) | 最大回撤 (Max DD) | 波段勝率 | 15m 調倉次數 | 期末淨值 (\$10K起始) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **🔥 Multi-Scale Attention Ensemble (TFT+Patch+GAT 多空)** | **+11.19%** | **+47.44%** | **1.02** | **-10.18%** | **50.0%** | 273 | **\$11,119.37** |
+| **⚡ Momentum Transformer 15m (VSN+GRU+Self-Attention 多空)** | **+5.80%** | **+42.05%** | **0.57** | **-10.53%** | 41.3% | 253 | **\$10,579.66** |
+| **🕸️ iTransformer-CryptoGAT 15m (跨資產注意力多空)** | **+3.95%** | **+40.20%** | **0.37** | -12.75% | 44.3% | 672 | **\$10,394.92** |
+| **🛡️ Momentum Transformer 15m (純現貨做多/空手 Long-Only)** | -3.70% | +32.55% | -0.52 | -11.22% | 40.3% | 135 | \$9,630.31 |
+| **🧩 PatchTST + RevIN 15m (單一幣種區塊注意力多空)** | -8.81% | +27.44% | -0.71 | -14.65% | 47.2% | 509 | \$9,119.16 |
+| **📏 傳統 15m 均線趨勢策略 (8H/48H SMA Crossover)** | -16.54% | +19.71% | -0.24 | -28.73% | 30.4% | 476 | \$8,346.09 |
+| **💎 Buy & Hold (買入並持有基準 Benchmark)** | -36.25% | 0.00% | -0.80 | -42.95% | -- | 1 | \$6,375.13 |
+
+#### (B) 以太坊 (`ETHUSDT` · 期初 `\$3,031.79` $\rightarrow$ 期末 `\$1,629.24`)
+| 策略名稱 | 累計淨報酬 | 超額報酬 (vs B&H) | 夏普比率 (Sharpe) | 最大回撤 (Max DD) | 波段勝率 | 15m 調倉次數 | 期末淨值 (\$10K起始) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **⚡ Momentum Transformer 15m (VSN+GRU+Self-Attention 多空)** | **+1.01%** | **+47.34%** | **0.14** | -16.70% | 41.4% | 281 | **\$10,101.12** |
+| **🔥 Multi-Scale Attention Ensemble (TFT+Patch+GAT 多空)** | **+0.55%** | **+46.88%** | **0.11** | **-16.39%** | 44.9% | 353 | **\$10,055.15** |
+| **🛡️ Momentum Transformer 15m (純現貨做多/空手 Long-Only)** | -3.87% | +42.46% | -0.30 | **-14.96%** | 33.8% | 131 | \$9,612.70 |
+| **🧩 PatchTST + RevIN 15m (單一幣種區塊注意力多空)** | -3.90% | +42.43% | -0.15 | -18.21% | **48.7%** | 555 | \$9,609.64 |
+| **🕸️ iTransformer-CryptoGAT 15m (跨資產注意力多空)** | -13.00% | +33.33% | -0.67 | -29.70% | 41.7% | 612 | \$8,699.60 |
+| **💎 Buy & Hold (買入並持有基準 Benchmark)** | -46.33% | 0.00% | -0.73 | -55.86% | -- | 1 | \$5,367.23 |
+| **📏 傳統 15m 均線趨勢策略 (8H/48H SMA Crossover)** | -47.56% | -1.23% | -0.89 | -54.58% | 31.1% | 476 | \$5,244.12 |
