@@ -1,0 +1,50 @@
+[
+  {
+    "rule_id": "P1_WhaleLong_RetailShort_OIRising",
+    "description": "【面板 P1】大戶做多(>=1.5) + 散戶做空(<=0.90) + 4H OI增(>=+4%) + 4H價漲(>0%)",
+    "n": 41,
+    "avg_4h": -0.31,
+    "avg_8h": 0.3,
+    "avg_12h": -0.38,
+    "avg_24h": -3.94,
+    "win_8h": 43.9,
+    "win_12h": 36.6,
+    "win_24h": 29.3
+  },
+  {
+    "rule_id": "P2_WhaleLong_RetailCrowdedLong_OIRising",
+    "description": "【對照 P2】大戶做多(>=1.5) + 散戶擁擠做多(>=2.2) + 4H OI增(>=+4%) + 4H價漲(>0%)",
+    "n": 99,
+    "avg_4h": -0.19,
+    "avg_8h": 0.2,
+    "avg_12h": -0.19,
+    "avg_24h": -0.44,
+    "win_8h": 38.4,
+    "win_12h": 40.4,
+    "win_24h": 42.4
+  },
+  {
+    "rule_id": "P3_NegFund_Plus_OIRising_Long",
+    "description": "【面板 P3】負資費(<=-0.10%) + 4H OI增(>=+5%) + 4H價漲(>=+2%) (軋空確認)",
+    "n": 8,
+    "avg_4h": 0.23,
+    "avg_8h": 0.3,
+    "avg_12h": -0.05,
+    "avg_24h": 0.54,
+    "win_8h": 25.0,
+    "win_12h": 50.0,
+    "win_24h": 25.0
+  },
+  {
+    "rule_id": "P4_Pump_Plus_OIDrop_Short",
+    "description": "【做空 P4】前24H暴漲(>=+25%) + 近4H OI轉跌(<=-5%) + 距高點回落(-6%~-20%) + 資費>-0.05%",
+    "n": 11,
+    "avg_4h": 2.25,
+    "avg_8h": 3.18,
+    "avg_12h": 3.61,
+    "avg_24h": -0.83,
+    "win_8h": 45.5,
+    "win_12h": 54.5,
+    "win_24h": 36.4
+  }
+]
